@@ -2,9 +2,6 @@ plugins {
     id 'com.android.application'
 }
 
-def appVersionCode = (project.findProperty('VERSION_CODE') ?: '1').toString().toInteger()
-def appVersionName = (project.findProperty('VERSION_NAME') ?: '1.0.0').toString()
-
 android {
     namespace 'app.hushback'
     compileSdk 34
@@ -13,8 +10,8 @@ android {
         applicationId 'app.hushback'
         minSdk 26
         targetSdk 34
-        versionCode appVersionCode
-        versionName appVersionName
+        versionCode (project.findProperty('VERSION_CODE') ?: '1').toString().toInteger()
+        versionName (project.findProperty('VERSION_NAME') ?: '1.0.0').toString()
     }
 
     signingConfigs {
@@ -54,8 +51,13 @@ def syncWeb = tasks.register('syncWeb', Copy) {
     into(webOut)
 }
 android.sourceSets.main.assets.srcDir(webOut)
+// Anything that reads the assets dir (asset merging AND all lint tasks) must run after syncWeb.
 tasks.configureEach { t ->
-    if (t.name.startsWith('merge') && t.name.endsWith('Assets')) { t.dependsOn(syncWeb) }
+    if (t.name == 'syncWeb') return
+    def n = t.name.toLowerCase()
+    if ((n.startsWith('merge') && n.endsWith('assets')) || n.contains('lint')) {
+        t.dependsOn(syncWeb)
+    }
 }
 
 dependencies {
