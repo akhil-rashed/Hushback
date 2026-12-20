@@ -1,0 +1,61 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'app.hushback'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'app.hushback'
+        minSdk 26
+        targetSdk 34
+        versionCode (project.findProperty('VERSION_CODE') ?: '1').toString().toInteger()
+        versionName (project.findProperty('VERSION_NAME') ?: '1.0.0').toString()
+    }
+
+    signingConfigs {
+        release {
+            // Filled in by CI (or your shell) through environment variables.
+            if (System.getenv('KEYSTORE_PATH')) {
+                storeFile file(System.getenv('KEYSTORE_PATH'))
+                storePassword System.getenv('KEYSTORE_PASSWORD')
+                keyAlias System.getenv('KEY_ALIAS')
+                keyPassword System.getenv('KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (System.getenv('KEYSTORE_PATH')) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+// The web app lives in /index.html at the repo root. Copy it into the APK's assets at build time
+// so there is only ONE file to edit for both the browser and Android versions.
+def webOut = layout.buildDirectory.dir('generated/web')
+def syncWeb = tasks.register('syncWeb', Copy) {
+    from(rootProject.file('index.html'))
+    into(webOut)
+}
+android.sourceSets.main.assets.srcDir(webOut)
+tasks.configureEach { t ->
+    if (t.name.startsWith('merge') && t.name.endsWith('Assets')) { t.dependsOn(syncWeb) }
+}
+
+dependencies {
+    implementation 'androidx.core:core:1.13.1'
+    implementation 'androidx.webkit:webkit:1.11.0'
+}
