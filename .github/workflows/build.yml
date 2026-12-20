@@ -1,11 +1,15 @@
 name: Build APK
 
-# Every push / PR to main builds a test APK you can download from the run's Artifacts.
+# Every push to main builds the APK AND publishes it as release.apk on the Releases page.
+# Pull requests only build and upload a downloadable artifact (no release).
 on:
   push:
     branches: [main, master]
   pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -27,8 +31,22 @@ jobs:
           echo "KEYSTORE_PASSWORD=hushback" >> "$GITHUB_ENV"
           echo "KEY_ALIAS=hushback" >> "$GITHUB_ENV"
           echo "KEY_PASSWORD=hushback" >> "$GITHUB_ENV"
-      - run: gradle :app:assembleRelease --no-daemon -PVERSION_CODE=${{ github.run_number }}
+      - name: Build release APK
+        run: |
+          gradle :app:assembleRelease --no-daemon \
+            -PVERSION_NAME="0.0.${{ github.run_number }}" -PVERSION_CODE=${{ github.run_number }}
+          cp app/build/outputs/apk/release/app-release.apk release.apk
       - uses: actions/upload-artifact@v4
         with:
           name: hushback-test-apk
-          path: app/build/outputs/apk/release/app-release.apk
+          path: release.apk
+      - name: Publish GitHub Release
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Hushback build ${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          files: release.apk
+          make_latest: true
+          generate_release_notes: true
